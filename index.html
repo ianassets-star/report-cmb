@@ -1,72 +1,214 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-  body { margin:0; font-family:Arial,sans-serif; font-size:14px; }
-  #status { padding:12px; color:#555; text-align:center; }
-  .wrap { overflow:auto; height:100vh; }
-  table { border-collapse:collapse; width:100%; }
-  td { border:1px solid #ddd; padding:6px 10px; white-space:nowrap; }
-  tr:first-child td { background:#f1f3f4; font-weight:bold; position:sticky; top:0; }
-  tr:nth-child(even) td { background:#fafafa; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#B47B00" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CMB Dashboard" />
+  <meta name="description" content="Dashboard Distribusi, Penjualan, Report AR, dan Score Customer PT. Cahaya Megah Bersaudara" />
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+
+  <title>CMB Dashboard — Cahaya Megah Bersaudara</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #FDFBF5;
+      color: #2D2410;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    #app-frame {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      border: 0;
+      display: block;
+      background-color: #FDFBF5;
+    }
+    /* Banner status loading awal */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      background-color: #FDFBF5;
+      transition: opacity 0.25s ease;
+    }
+    #loader.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .spinner {
+      width: 38px;
+      height: 38px;
+      border: 4px solid #FDF5DF;
+      border-top-color: #B47B00;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .loader-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #786842;
+    }
+    /* Tombol Install PWA mengambang */
+    #install-btn {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 30;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      background-color: #2D2410;
+      color: #F7CB4D;
+      border: 1px solid #B47B00;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+    }
+    #install-btn.show {
+      display: inline-flex;
+    }
+    /* Banner offline */
+    #offline-banner {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 40;
+      display: none;
+      padding: 8px 12px;
+      background-color: #FEE2E2;
+      color: #991B1B;
+      border-bottom: 1px solid #FCA5A5;
+      font-size: 12px;
+      font-weight: 700;
+      text-align: center;
+    }
+    #offline-banner.show {
+      display: block;
+    }
+  </style>
 </head>
 <body>
-<div id="status">Memuat data...</div>
-<div class="wrap" id="out"></div>
+  <div id="offline-banner">Anda sedang offline. Beberapa data dari server mungkin tidak dapat dimuat.</div>
 
-<script>
-const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQlS3GNW1Z8YSvPdnBBuARcDy5oVJtwZdmAX8fAnNjNt9vesEZtbBNxrgpQYyTqqYIYZYzoTvgYOKT4/pub?gid=1356264202&single=true&output=csv";
-const KEY = "kanvas_cache";
+  <div id="loader">
+    <div class="spinner"></div>
+    <div class="loader-title">Memuat CMB Dashboard...</div>
+  </div>
 
-function parseCSV(text) {
-  const rows = []; let row = [], cell = "", q = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (q) {
-      if (c === '"' && text[i+1] === '"') { cell += '"'; i++; }
-      else if (c === '"') q = false;
-      else cell += c;
-    } else if (c === '"') q = true;
-    else if (c === ",") { row.push(cell); cell = ""; }
-    else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
-    else if (c !== "\r") cell += c;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  return rows;
-}
+  <!-- Ganti URL pada data-gas-url di bawah ini dengan URL Web App /exec Google Apps Script Anda -->
+  <iframe
+    id="app-frame"
+    title="CMB Dashboard"
+    src=""
+    allow="fullscreen; clipboard-read; clipboard-write"
+    referrerpolicy="no-referrer-when-downgrade"
+  ></iframe>
 
-function esc(s) {
-  return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-}
+  <button id="install-btn" type="button">+ Install App</button>
 
-function render(text) {
-  const rows = parseCSV(text);
-  document.getElementById("out").innerHTML =
-    "<table>" + rows.map(r => "<tr>" + r.map(c => "<td>" + esc(c) + "</td>").join("") + "</tr>").join("") + "</table>";
-  document.getElementById("status").style.display = "none";
-}
+  <script>
+    // =========================================================================
+    // KONFIGURASI UTAMA: GANTI DENGAN URL DEPLOYMENT WEB APP GAS (/exec) ANDA
+    // =========================================================================
+    const GAS_WEBAPP_URL = "https://script.google.com/macros/s/AKfycby5Vp3iA3Z6wPk3IzaltzkM1-uOIDHUnBA5Brzen0a8EvQ9BVu1f_t2ZYkglJie3kd2eQ/exec";
 
-async function load() {
-  try {
-    const res = await fetch(CSV_URL);
-    const text = await res.text();
-    render(text);
-    try { localStorage.setItem(KEY, text); } catch (e) {}
-  } catch (e) {
-    document.getElementById("status").textContent = "Gagal memuat data. Coba muat ulang halaman.";
-  }
-}
+    const frame = document.getElementById('app-frame');
+    const loader = document.getElementById('loader');
+    const installBtn = document.getElementById('install-btn');
+    const offlineBanner = document.getElementById('offline-banner');
 
-// tampilkan data tersimpan dulu agar langsung muncul, lalu perbarui
-try {
-  const cached = localStorage.getItem(KEY);
-  if (cached) render(cached);
-} catch (e) {}
+    // Set iframe src
+    if (GAS_WEBAPP_URL && !GAS_WEBAPP_URL.includes('GANTI_DENGAN_DEPLOYMENT_ID_ANDA')) {
+      frame.src = GAS_WEBAPP_URL;
+    } else {
+      loader.innerHTML =
+        '<div style="max-width:460px;padding:24px;border:1px solid #B47B00;background:#fff;text-align:center;">' +
+        '<div style="font-weight:700;font-size:15px;margin-bottom:8px;color:#2D2410;">Konfigurasi URL Web App Diperlukan</div>' +
+        '<div style="font-size:13px;color:#786842;line-height:1.5;">Buka file <code>index.html</code> di repositori GitHub Pages Anda, lalu ganti nilai <code>GAS_WEBAPP_URL</code> dengan URL <code>/exec</code> hasil Deploy Web App Google Apps Script.</div>' +
+        '</div>';
+    }
 
-load();
-setInterval(load, 60000);
-</script>
+    frame.addEventListener('load', () => {
+      loader.classList.add('hidden');
+    });
+
+    // Status koneksi online/offline
+    function updateOnlineStatus() {
+      if (navigator.onLine) {
+        offlineBanner.classList.remove('show');
+      } else {
+        offlineBanner.classList.add('show');
+      }
+    }
+    window.addEventListener('online', updateOnlineStatus);
+    window.addEventListener('offline', updateOnlineStatus);
+    updateOnlineStatus();
+
+    // Registrasi Service Worker PWA
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' })
+          .then((reg) => {
+            console.log('PWA Service Worker terdaftar:', reg.scope);
+          })
+          .catch((err) => {
+            console.warn('Registrasi SW gagal:', err);
+          });
+      });
+    }
+
+    // Prompt Install App (Android / Chrome / Edge)
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.classList.add('show');
+    });
+
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.classList.remove('show');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      installBtn.classList.remove('show');
+      deferredPrompt = null;
+    });
+  </script>
 </body>
 </html>
+
